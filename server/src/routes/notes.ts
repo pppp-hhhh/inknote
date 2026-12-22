@@ -88,7 +88,7 @@ export function createNotesRouter(db: Db, config: AppConfig, aiProvider: AiProvi
     await db.execute({
       sql: `INSERT INTO notes (id, user_id, title, content, tags, pinned, is_public, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?)`,
-      args: [id, req.user!.id, input.title, input.content, JSON.stringify(input.tags), now, now],
+      args: [id, req.user!.id, input.title, input.content ?? '', JSON.stringify(input.tags ?? []), now, now],
     });
     const note = await findOwnedNote(db, req.user!.id, id);
     res.status(201).json({ note });
