@@ -1,0 +1,95 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Lint · Test · Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 代码检查 (lint)
+        run: npm run lint
+
+      - name: 自动化测试 (test)
+        run: npm test
+
+      - name: 构建前端与服务端 (build)
+        run: npm run build
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: inknote-dist
+          path: |
+            server/dist
+            web/dist
+          retention-days: 3
+
+  deploy:
+    name: Deploy to Production
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查部署密钥
+        id: check
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "::notice title=跳过部署::未配置 RENDER_DEPLOY_HOOK_URL，仅完成 CI 校验"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 触发 Render 自动部署
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          curl -fsS -X POST "$DEPLOY_HOOK" -o /dev/null -w "deploy hook HTTP %{http_code}\n"
+
+      - name: 部署后健康检查 (/health)
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "未配置 APP_URL，跳过部署后健康检查"
+            exit 0
+          fi
+          for i in $(seq 1 30); do
+            if curl -fsS "$APP_URL/health" | tee /tmp/health.json; then
+              echo ""
+              echo "健康检查通过（第 ${i} 次尝试）"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "部署后健康检查超时，触发回滚流程"
+          exit 1
