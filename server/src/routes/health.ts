@@ -14,7 +14,7 @@ export function createHealthHandler(db: Db, config: AppConfig, startedAt = Date.
         time: new Date().toISOString(),
       });
     } catch (error) {
-      console.error('[health] database check failed', error);
+      if (config.nodeEnv !== 'test') console.error('[health] database check failed', error);
       res.status(503).json({
         status: 'error',
         db: 'error',

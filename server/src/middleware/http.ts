@@ -82,7 +82,9 @@ export const errorHandler: ErrorRequestHandler = (
     return;
   }
 
-  console.error(`[error] ${req.method} ${req.originalUrl}`, error);
+  if (process.env.NODE_ENV !== 'test') {
+    console.error(`[error] ${req.method} ${req.originalUrl}`, error);
+  }
   if (isApiRequest(req)) {
     res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: '服务器内部错误，请稍后重试' } });
   } else {
