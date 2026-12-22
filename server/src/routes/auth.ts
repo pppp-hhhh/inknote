@@ -13,7 +13,7 @@ function setAuthCookie(res: Response, token: string, config: AppConfig): void {
   res.cookie(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: true,
+    secure: config.nodeEnv === 'production',
     maxAge: TOKEN_TTL_SECONDS * 1000,
     path: '/',
   });
@@ -71,7 +71,7 @@ export function createAuthRouter(db: Db, config: AppConfig): Router {
     res.clearCookie(COOKIE_NAME, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: true,
+      secure: config.nodeEnv === 'production',
       path: '/',
     });
     res.status(204).end();
