@@ -52,8 +52,12 @@ export function fallbackTags(title: string, content: string, existing: string[] 
 
   const text = `${title}\n${content}`;
   for (const match of text.matchAll(/#([\p{L}\p{N}_-]{2,20})/gu)) add(match[1]);
+  // 标题里的主题词优先于正文，更贴近笔记主旨
   for (const topic of TOPIC_DICT) {
-    if (text.includes(topic)) add(topic);
+    if (title.includes(topic)) add(topic);
+  }
+  for (const topic of TOPIC_DICT) {
+    if (content.includes(topic)) add(topic);
   }
 
   const words = text.toLowerCase().match(/[a-z][a-z0-9+#.-]{3,}/g) ?? [];

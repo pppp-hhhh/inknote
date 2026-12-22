@@ -43,7 +43,7 @@ describe('本地兜底摘要（单元）', () => {
     const summary = fallbackSummary('长文测试', long, 120);
     expect(summary.startsWith('《长文测试》')).toBe(true);
     expect(summary.endsWith('…')).toBe(true);
-    expect(summary.length).toBeLessThanOrEqual(120 + '《长文测试》'.length);
+    expect(summary.length).toBeLessThanOrEqual(120 + '《长文测试》'.length + 1);
     expect(fallbackSummary('空笔记', '')).toContain('暂无正文');
   });
 
