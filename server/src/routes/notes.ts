@@ -77,7 +77,10 @@ export function createNotesRouter(db: Db, config: AppConfig, aiProvider: AiProvi
         else counts.set(key, { name: tag, count: 1 });
       }
     }
-    const tags = [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    // 同数量时按字符码点排序，避免不同操作系统/ICU 的 localeCompare 排序结果不一致
+    const tags = [...counts.values()].sort(
+      (a, b) => b.count - a.count || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
+    );
     res.json({ tags });
   });
 

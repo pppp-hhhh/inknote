@@ -133,8 +133,8 @@ describe('笔记接口 /api/notes', () => {
     expect(res.status).toBe(200);
     expect(res.body.tags).toEqual([
       { name: '学习', count: 3 },
-      { name: '复盘', count: 1 },
       { name: '前端', count: 1 },
+      { name: '复盘', count: 1 },
     ]);
   });
 
