@@ -7,7 +7,7 @@ import { seedIfEmpty } from '../server/dist/seed.js';
 let appPromise = null;
 
 async function buildApp() {
-  if (process.env.VERCEL && !process.env.DATABASE_URL) {
+  if (process.env.VERCEL && !process.env.DATABASE_URL && !process.env.TURSO_DATABASE_URL) {
     throw new Error(
       '缺少 DATABASE_URL：Vercel 无服务器部署必须配置 Turso 的 libsql:// 地址与 DATABASE_AUTH_TOKEN（本地文件数据库无法持久化）',
     );

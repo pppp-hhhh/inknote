@@ -30,8 +30,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     nodeEnv,
     port: Number(env.PORT) > 0 ? Number(env.PORT) : 3000,
-    databaseUrl: env.DATABASE_URL?.trim() || 'file:./data/inknote.db',
-    databaseAuthToken: env.DATABASE_AUTH_TOKEN?.trim() || undefined,
+    // 兼容 Vercel Marketplace 的 Turso 集成变量名 TURSO_DATABASE_URL / TURSO_AUTH_TOKEN
+    databaseUrl:
+      env.DATABASE_URL?.trim() || env.TURSO_DATABASE_URL?.trim() || 'file:./data/inknote.db',
+    databaseAuthToken:
+      env.DATABASE_AUTH_TOKEN?.trim() || env.TURSO_AUTH_TOKEN?.trim() || undefined,
     jwtSecret,
     autoSeed: env.AUTO_SEED === 'true',
     aiApiKey: env.AI_API_KEY?.trim() || undefined,
