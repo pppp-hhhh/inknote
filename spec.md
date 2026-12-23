@@ -138,4 +138,4 @@
 | T8 | 前端（Vite + React）：登录/注册、工作台、Markdown 预览、分享页、404 页 | 浏览器完成核心闭环，界面在 1440×900 与 390×844 下布局可用 |
 | T9 | 种子数据与演示账号 | `npm run seed` 后可登录 `demo@inknote.dev / Demo@123456`，含 4 条示例笔记与 1 条公开笔记 |
 | T10 | GitHub Actions CI/CD：lint → test → build → 主分支自动部署；失败阻断 | PR 流水线失败时合并被阻断；修复后通过；main 合并后自动触发部署步骤 |
-| T11 | 部署配置与文档：Dockerfile、render.yaml、README、部署/回滚说明 | 按 README 可完成本地启动与公网部署；回滚步骤可执行 |
+| T11 | 无服务器部署配置与文档：`vercel.json`、`api/index.js`、Dockerfile、README、部署/回滚说明 | 按 README 可完成本地启动与 Vercel + Turso 无服务器部署；`/health` 与回滚步骤可执行 |

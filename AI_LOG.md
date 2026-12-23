@@ -162,3 +162,30 @@
 1. 规格（`017374c`）→ 测试（`fcd4c21`）→ 实现（`ba29177`）→ 修复失败测试（`42f25cd`、`57cb440`、`b93a742`、`ca20a31`）→ 前端（`4f715d0`）→ CI 与部署配置（`22246fb`）→ CI 真实失败后修复（`4f9cdc9`）→ 文档与报告。
 2. 每次提交只做一件事，提交信息使用 `feat:` / `fix:` / `test:` / `ci:` / `chore:` 前缀；两次真实失败（本地 17 个测试失败、GitHub Actions 首次运行失败）都保留了日志与修复提交，未修改或删除历史。
 3. 我从 AI 协作里得到的最重要经验：**AI 写得快，但「环境假设」最容易出错**（`secure: true`、`localeCompare`、免费实例磁盘持久性）；把验收标准写成可执行测试并在真实 CI 环境跑一遍，是成本最低的纠错方式。
+
+---
+
+## 轮次 7：改用无服务器部署（Vercel Functions + Turso，真实上线）
+
+**我的提示词（摘要）**
+
+> 把部署方式从 Render 常驻 Web Service 改为**无服务器部署**：前端静态托管 + 无服务器函数处理 `/api/*` 与 `/health`，数据库继续用 libSQL 协议接 Turso 云端 SQLite，保证函数冷启动、重启与重新部署后数据仍在。请完成代码适配、CI/CD 部署步骤与文档更新，并实际部署上线、截取线上证据。
+
+**AI 输出与我的处理**
+
+- **采纳并落地**：
+  1. 新增 `api/index.js` 作为 Vercel Serverless Function 入口：首次调用加载配置、建表、空库自动写入演示账号与种子数据，并缓存 Express 应用实例；未配置数据库时返回统一 JSON 500。
+  2. 新增 `vercel.json`：`buildCommand: npm run build`、`outputDirectory: web/dist`、`functions` 指定 `api/index.js` 并包含 `server/dist/**`、重写 `/api/(.*)` 与 `/health` 到 `/api`、其余路径回退 `/index.html`；同时设置 `git.deploymentEnabled.main=false`，禁止 Vercel 绕过 CI 自动发布，生产发布只能由 CI 通过后的 Deploy Hook 触发。
+  3. `/health` 与 `/api/health` 返回数据库探活结果并附带部署 `commit`（来自 `VERCEL_GIT_COMMIT_SHA`）；CI 部署后轮询 `/health`，只有 `commit` 与本次提交一致才判定部署成功，避免旧版本健康导致的误判。
+  4. 环境变量兼容 Vercel Marketplace Turso 集成自动注入的 `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN`。
+  5. 新增 `scripts/smoke-serverless.mjs` 与 `npm run test:serverless`，直接加载 `api/index.js` 发起真实 HTTP 请求验证 10 项核心行为，并接入 GitHub Actions 的 CI 阶段。
+  6. 实际部署记录：通过 Vercel CLI 登录并创建项目 `inknote`（团队 `phs-projects-74eb0c0b`）；在 Vercel Marketplace 安装 Turso Cloud 集成（数据库 `inknote-turso`）自动注入数据库凭据；添加 `JWT_SECRET` 环境变量；首次 `vercel --prod` 部署后修复了两处问题：① `vercel.json` 中显式 `runtime: "nodejs22.x"` 被平台拒绝（报错 `Function Runtimes must have a valid version`），移除后由项目 Node 版本自动匹配；② `api/[...path].js` 未被路由到函数，改为 `api/index.js` + 显式重写规则后正常。随后配置 Vercel Deploy Hook 并写入 GitHub Secret `VERCEL_DEPLOY_HOOK_URL`、`APP_URL`，main 分支 CI 通过后自动触发生产部署且健康检查按 commit 校验通过。
+- **线上验证结果**：
+  - 线上地址：<https://inknote-chi.vercel.app>；Git 仓库：<https://github.com/pppp-hhhh/inknote>
+  - `GET /health` → `{"status":"ok","db":"ok","uptime":...,"version":"1.0.0","commit":"..."}`；
+  - 演示账号 `demo@inknote.dev / Demo@123456` 可登录并读取 4 条种子笔记；登录响应 Cookie 包含 `HttpOnly; Secure; SameSite=Lax`；
+  - 线上完成新建笔记 → 搜索命中 → AI 摘要（未配置 `AI_API_KEY`，返回 `provider: "fallback"`）→ 公开分享 → 游客读取 → 导出 `.md` → 删除后分享接口 404，数据持久化在 Turso；
+  - 真实 CI/CD 记录：CI 全部步骤通过后 Deploy Job 依次执行「触发 Vercel 生产部署（Deploy Hook）」与「部署后健康检查（/health 且版本一致）」，两个 Job 均为绿色。
+- **待改进**：`AI_API_KEY` 尚未配置（线上摘要走本地兜底，属设计内行为）；后续可补充 UptimeRobot 外部拨测与一次线上 Rollback 演练记录。
+
+**证据**：提交 `17d6bb1`（Vercel 无服务器适配与冒烟测试）、`2d0e7d4`（兼容 Marketplace Turso 环境变量）、`931d0b7`（/health commit 与 Deploy Hook 校验）；GitHub Actions 运行记录与线上截图见 README / 实训报告。
