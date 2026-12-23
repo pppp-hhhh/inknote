@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "test": "npm run test -w server",
     "test:watch": "npm run test:watch -w server",
+    "test:serverless": "node scripts/smoke-serverless.mjs",
     "seed": "npm run seed -w server"
   },
   "devDependencies": {

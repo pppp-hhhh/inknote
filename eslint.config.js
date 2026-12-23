@@ -24,6 +24,12 @@ export default tseslint.config(
     },
   },
   {
+    files: ['api/**/*.js', 'scripts/**/*.mjs'],
+    languageOptions: {
+      globals: { ...globals.node, fetch: 'readonly' },
+    },
+  },
+  {
     files: ['web/**/*.{ts,tsx}'],
     languageOptions: {
       globals: globals.browser,

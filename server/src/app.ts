@@ -39,6 +39,7 @@ export function createApp(options: CreateAppOptions): Express {
   if (logRequests) app.use(requestLogger);
 
   app.get('/health', createHealthHandler(db, config));
+  app.get('/api/health', createHealthHandler(db, config));
   app.use('/api/auth', createAuthRouter(db, config));
   app.use('/api/notes', createNotesRouter(db, config, aiProvider));
   app.use('/api/public', createPublicRouter(db));
