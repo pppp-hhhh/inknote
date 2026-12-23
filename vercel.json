@@ -2,16 +2,21 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": "web/dist",
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  },
   "functions": {
-    "api/*.js": {
-      "runtime": "nodejs22.x",
+    "api/index.js": {
       "memory": 512,
       "maxDuration": 30,
       "includeFiles": "server/dist/**"
     }
   },
   "rewrites": [
-    { "source": "/health", "destination": "/api/health" },
+    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/health", "destination": "/api" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

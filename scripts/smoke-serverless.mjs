@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const handlerFile = path.join(root, 'api', '[...path].js');
+const handlerFile = path.join(root, 'api', 'index.js');
 
 if (!fs.existsSync(path.join(root, 'server', 'dist', 'app.js'))) {
   console.error('未找到 server/dist，请先执行 npm run build');

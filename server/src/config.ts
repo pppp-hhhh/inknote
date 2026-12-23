@@ -15,6 +15,8 @@ export interface AppConfig {
   aiModel: string;
   aiTimeoutMs: number;
   version: string;
+  /** 部署版本标识（Vercel 构建时注入的 Git 提交短哈希） */
+  commit?: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -42,5 +44,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     aiModel: env.AI_MODEL?.trim() || 'deepseek-chat',
     aiTimeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 8000,
     version: '1.0.0',
+    commit: (env.VERCEL_GIT_COMMIT_SHA || env.GITHUB_SHA || '').slice(0, 7) || undefined,
   };
 }

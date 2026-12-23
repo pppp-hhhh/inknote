@@ -11,6 +11,7 @@ export function createHealthHandler(db: Db, config: AppConfig, startedAt = Date.
         db: 'ok',
         uptime: Math.round((Date.now() - startedAt) / 1000),
         version: config.version,
+        ...(config.commit ? { commit: config.commit } : {}),
         time: new Date().toISOString(),
       });
     } catch (error) {
@@ -19,6 +20,7 @@ export function createHealthHandler(db: Db, config: AppConfig, startedAt = Date.
         status: 'error',
         db: 'error',
         version: config.version,
+        ...(config.commit ? { commit: config.commit } : {}),
         time: new Date().toISOString(),
       });
     }

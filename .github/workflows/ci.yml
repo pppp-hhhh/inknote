@@ -57,76 +57,50 @@ jobs:
     needs: ci
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - name: 检查部署密钥
         id: check
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+          APP_URL: ${{ secrets.APP_URL }}
         run: |
-          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "::notice title=跳过部署::未配置 VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID，仅完成 CI 校验"
+          if [ -z "$DEPLOY_HOOK" ] || [ -z "$APP_URL" ]; then
+            echo "::notice title=跳过部署::未配置 VERCEL_DEPLOY_HOOK_URL 或 APP_URL，仅完成 CI 校验"
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 检出代码
-        if: steps.check.outputs.enabled == 'true'
-        uses: actions/checkout@v4
-
-      - name: 安装 Node.js
-        if: steps.check.outputs.enabled == 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: 安装依赖
-        if: steps.check.outputs.enabled == 'true'
-        run: npm ci
-
-      - name: 安装 Vercel CLI
-        if: steps.check.outputs.enabled == 'true'
-        run: npm install --global vercel@latest
-
-      - name: 拉取 Vercel 项目配置
+      - name: 触发 Vercel 生产部署（Deploy Hook）
+        id: trigger
         if: steps.check.outputs.enabled == 'true'
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-
-      - name: 构建并部署到 Vercel（生产环境）
-        id: deploy
-        if: steps.check.outputs.enabled == 'true'
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
         run: |
-          vercel build --prod --token="$VERCEL_TOKEN"
-          DEPLOY_URL=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN" | tail -n 1)
-          echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
-          echo "部署完成：$DEPLOY_URL"
+          curl -fsS -X POST "$DEPLOY_HOOK" \
+            -H 'Content-Type: application/json' \
+            -d '{"reason":"GitHub Actions CI passed"}' \
+            -o /tmp/deploy-hook-response.json
+          echo "Vercel Deploy Hook 调用成功，已触发 main 分支生产部署"
+          cat /tmp/deploy-hook-response.json || true
+          echo ""
 
-      - name: 部署后健康检查 (/health)
+      - name: 部署后健康检查 (/health 且版本一致)
         if: steps.check.outputs.enabled == 'true'
         env:
           APP_URL: ${{ secrets.APP_URL }}
-          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
-          TARGET="${APP_URL:-$DEPLOY_URL}"
-          if [ -z "$TARGET" ]; then
-            echo "未获取到线上地址，无法执行健康检查"
-            exit 1
-          fi
+          EXPECTED="${EXPECTED_COMMIT:0:7}"
           for i in $(seq 1 30); do
-            if curl -fsS "$TARGET/health" | tee /tmp/health.json; then
-              echo ""
-              echo "健康检查通过（第 ${i} 次尝试，$TARGET/health）"
-              exit 0
+            if BODY=$(curl -fsS "$APP_URL/health" 2>/dev/null); then
+              echo "[$i] $BODY"
+              if echo "$BODY" | grep -q "\"commit\":\"$EXPECTED\""; then
+                echo "健康检查通过：线上 /health 返回 status=ok，且运行版本与本次提交 $EXPECTED 一致"
+                exit 0
+              fi
             fi
             sleep 10
           done
-          echo "部署后健康检查超时，触发回滚流程"
+          echo "部署后健康检查超时：线上版本未在 300 秒内切换为 $EXPECTED，触发回滚流程"
           exit 1
